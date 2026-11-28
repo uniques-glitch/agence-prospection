@@ -16,6 +16,11 @@ export interface Brand {
   contact_first_name: string | null;
   detail: string | null;
   status: string;
+  country: string;
+  language: string;
+  source: string;
+  enriched_at: Date | null;
+  agent_note: string | null;
   updated_at: Date;
 }
 
@@ -29,6 +34,7 @@ export interface Draft {
   updated_at: Date;
   validated_at: Date | null;
   validated_by_name: string | null;
+  updated_by: number | null;
 }
 
 export async function getBrand(id: number) {

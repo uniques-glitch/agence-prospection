@@ -17,7 +17,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {user && (
           <header className="top">
             <Link href="/" className="brand">Agence de prospection</Link>
-            <Link href="/">Marques</Link>
+            <Link href="/">Tableau de bord</Link>
+            <Link href="/agents">Agents</Link>
+            <Link href="/marques">Marques</Link>
+            <Link href="/import">Importer</Link>
             <Link href="/parametres">Réglages</Link>
             <span className="spacer" />
             <span className="hide-mobile">{user.name}</span>

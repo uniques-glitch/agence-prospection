@@ -7,7 +7,11 @@ import { getBrand, getDrafts } from "@/lib/brands";
 import { logActivity, query } from "@/lib/db";
 import { getSettings, placeholderValues, SETTING_FIELDS } from "@/lib/settings";
 import { isBrandStatus, BRAND_STATUSES } from "@/lib/statuses";
-import { fillPlaceholders, missingPlaceholders, templatesForSegment } from "@/lib/templates";
+import { fillPlaceholders, missingPlaceholders } from "@/lib/templates";
+import { createDraftsForBrand } from "@/lib/drafts";
+import { AGENT_SETTINGS, isAgentName, settingNumber } from "@/lib/agents/config";
+import { runAll, startAgent } from "@/lib/agents/run";
+import { importBrandsCsv } from "@/lib/import-db";
 
 function text(form: FormData, key: string) {
   return String(form.get(key) ?? "").trim();
@@ -41,9 +45,10 @@ export async function updateBrandAction(form: FormData) {
   if (!brand) return;
   const status = text(form, "status");
   const segment = text(form, "segment");
+  const language = text(form, "language");
   await query(
     `UPDATE brands SET contact_first_name = $2, detail = $3, email = $4, email_source = $5,
-       segment = $6, status = $7, updated_at = now() WHERE id = $1`,
+       segment = $6, status = $7, country = $8, language = $9, updated_at = now() WHERE id = $1`,
     [
       id,
       text(form, "contact_first_name") || null,
@@ -52,13 +57,15 @@ export async function updateBrandAction(form: FormData) {
       text(form, "email_source") || null,
       ["A", "B", "C"].includes(segment) ? segment : brand.segment,
       isBrandStatus(status) ? status : brand.status,
+      text(form, "country") || brand.country,
+      language === "en" || language === "fr" ? language : brand.language,
     ],
   );
   const changes = [];
   if (status !== brand.status && isBrandStatus(status)) changes.push(`statut : ${BRAND_STATUSES[status]}`);
   await logActivity(user.id, id, "fiche modifiée", changes.join(", ") || undefined);
   revalidatePath(`/marques/${id}`);
-  revalidatePath("/");
+  revalidatePath("/marques");
 }
 
 // Prépare les emails de la marque à partir des modèles de son segment.
@@ -68,21 +75,10 @@ export async function generateDraftsAction(form: FormData) {
   const id = Number(form.get("id"));
   const brand = await getBrand(id);
   if (!brand) return;
-  const values = placeholderValues(await getSettings(), brand);
-  const templates = templatesForSegment(brand.segment);
-  for (const [step, tpl] of Object.entries(templates)) {
-    await query(
-      `INSERT INTO drafts (brand_id, step, subject, body, updated_by)
-       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (brand_id, step) DO NOTHING`,
-      [id, step, fillPlaceholders(tpl.subject, values), fillPlaceholders(tpl.body, values), user.id],
-    );
-  }
-  if (brand.status === "a_rediger") {
-    await query("UPDATE brands SET status = 'a_valider', updated_at = now() WHERE id = $1", [id]);
-  }
+  await createDraftsForBrand(brand, user.id);
   await logActivity(user.id, id, "emails préparés");
   revalidatePath(`/marques/${id}`);
-  revalidatePath("/");
+  revalidatePath("/marques");
 }
 
 // Remplit à nouveau les éléments entre accolades avec les infos à jour de la fiche et des réglages.
@@ -142,7 +138,7 @@ export async function validateDraftAction(form: FormData) {
   await logActivity(user.id, draft.brand_id, "email validé", draft.step);
   await refreshBrandStatus(draft.brand_id);
   revalidatePath(`/marques/${draft.brand_id}`);
-  revalidatePath("/");
+  revalidatePath("/marques");
 }
 
 // Passe la marque en « Prête à envoyer » quand tous ses emails sont validés,
@@ -170,5 +166,63 @@ export async function saveSettingsAction(form: FormData) {
   }
   await logActivity(user.id, null, "réglages modifiés");
   revalidatePath("/parametres");
-  revalidatePath("/");
+  revalidatePath("/marques");
+}
+
+export interface ImportState {
+  message: string | null;
+  error: boolean;
+}
+
+export async function importCsvAction(_prev: ImportState, form: FormData): Promise<ImportState> {
+  const user = await requireUser();
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { message: "Choisissez un fichier CSV.", error: true };
+  if (file.size > 2 * 1024 * 1024) return { message: "Fichier trop gros (2 Mo au plus).", error: true };
+  const content = await file.text();
+  const header = content.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "";
+  if (!header.split(";").map((h) => h.trim()).includes("Marque")) {
+    return {
+      message: "Ce fichier n'a pas de colonne « Marque ». Il faut un CSV séparé par des points-virgules, comme la liste pilote.",
+      error: true,
+    };
+  }
+  const r = await importBrandsCsv(content);
+  await logActivity(user.id, null, "import CSV", `${file.name} : ${r.created} ajoutées, ${r.updated} mises à jour`);
+  revalidatePath("/marques");
+  return {
+    message: `${r.created} marques ajoutées, ${r.updated} mises à jour${r.skipped ? `, ${r.skipped} lignes ignorées (sans nom de marque)` : ""}.`,
+    error: false,
+  };
+}
+
+// Agents : « Lancer maintenant » et réglages.
+export async function runAgentAction(form: FormData) {
+  const user = await requireUser();
+  const agent = text(form, "agent");
+  if (agent === "tout") {
+    void runAll(user.id).catch((e) => console.error("agents", e));
+    await new Promise((r) => setTimeout(r, 400)); // laisse le temps d'enregistrer la première exécution
+  } else if (isAgentName(agent)) {
+    const started = await startAgent(agent, user.id);
+    started.done.catch((e) => console.error("agent", agent, e));
+  }
+  await logActivity(user.id, null, "agent lancé", agent);
+  redirect("/agents");
+}
+
+export async function saveAgentSettingsAction(form: FormData) {
+  const user = await requireUser();
+  for (const key of Object.keys(AGENT_SETTINGS)) {
+    let value = text(form, key);
+    if (key === "agents_auto") value = value === "oui" ? "oui" : "non";
+    else value = String(settingNumber(value, Number(AGENT_SETTINGS[key as keyof typeof AGENT_SETTINGS].default), 1000));
+    await query(
+      `INSERT INTO settings (key, value) VALUES ($1, $2)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [key, value],
+    );
+  }
+  await logActivity(user.id, null, "réglages des agents modifiés");
+  revalidatePath("/agents");
 }

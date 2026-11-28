@@ -1,81 +1,109 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { hasSireneOpposition, type Brand } from "@/lib/brands";
 import { query } from "@/lib/db";
-import { getSettings, missingSettings } from "@/lib/settings";
-import { BRAND_STATUSES, isBrandStatus } from "@/lib/statuses";
+import { AGENTS, isAgentName } from "@/lib/agents/config";
+import { hasApiKey } from "@/lib/agents/llm";
+import { lastReport, parisTime, recentRuns, RUN_STATUS } from "@/lib/agents/runs";
+import { BRAND_STATUSES } from "@/lib/statuses";
+import { AutoRefresh } from "./AutoRefresh";
 
 export const dynamic = "force-dynamic";
 
-export default async function BrandsPage({ searchParams }: { searchParams: Promise<{ statut?: string }> }) {
+export default async function DashboardPage() {
   await requireUser();
-  const { statut } = await searchParams;
-  const filter = statut && isBrandStatus(statut) ? statut : null;
-  const brands = await query<Brand>(
-    filter
-      ? "SELECT * FROM brands WHERE status = $1 ORDER BY segment, name"
-      : "SELECT * FROM brands ORDER BY segment, name",
-    filter ? [filter] : [],
-  );
-  const counts = await query<{ status: string; n: string }>(
-    "SELECT status, count(*) AS n FROM brands GROUP BY status",
-  );
+  const [counts, agentFound, toValidate, report, runs] = await Promise.all([
+    query<{ status: string; n: string }>("SELECT status, count(*) AS n FROM brands GROUP BY status"),
+    query<{ n: string }>("SELECT count(*) AS n FROM brands WHERE source = 'agent'"),
+    query<{ n: string }>("SELECT count(*) AS n FROM drafts WHERE status = 'a_valider'"),
+    lastReport(),
+    recentRuns(6),
+  ]);
   const countOf = (s: string) => Number(counts.find((c) => c.status === s)?.n ?? 0);
   const total = counts.reduce((sum, c) => sum + Number(c.n), 0);
-  const missing = missingSettings(await getSettings());
+  const running = runs.some((r) => r.status === "en_cours");
+  const kpis = [
+    { label: "Marques", value: total, href: "/marques" },
+    { label: "Trouvées par les agents", value: Number(agentFound[0]?.n ?? 0), href: "/marques" },
+    { label: "Emails à valider", value: Number(toValidate[0]?.n ?? 0), href: "/marques?statut=a_valider" },
+    { label: "Prêtes à envoyer", value: countOf("prete"), href: "/marques?statut=prete" },
+    { label: "Lettres reçues", value: countOf("lettre_recue"), href: "/marques?statut=lettre_recue" },
+  ];
+  const max = Math.max(1, ...counts.map((c) => Number(c.n)));
 
   return (
     <>
-      <h1>Marques ({total})</h1>
-      {missing.length > 0 && (
+      <AutoRefresh active={running} />
+      <h1>Tableau de bord</h1>
+      {!hasApiKey() && (
         <p className="notice">
-          L'envoi est bloqué tant que ces réglages manquent : {missing.join(", ")}.{" "}
-          <Link href="/parametres">Compléter les réglages</Link>
+          Les agents attendent la clé API Claude. Une fois la clé ajoutée au fichier <code>.env</code> du serveur,
+          ils pourront travailler. <Link href="/agents">Voir les agents</Link>
         </p>
       )}
-      <nav className="filters" aria-label="Filtrer par statut">
-        <Link href="/" className={!filter ? "on" : ""}>Toutes ({total})</Link>
-        {Object.entries(BRAND_STATUSES)
-          .filter(([key]) => countOf(key) > 0)
-          .map(([key, label]) => (
-            <Link key={key} href={`/?statut=${key}`} className={filter === key ? "on" : ""}>
-              {label} ({countOf(key)})
-            </Link>
-          ))}
-      </nav>
-      {brands.length === 0 ? (
-        <p className="card">
-          Aucune marque. Importez la liste avec <code>npm run marques:import -- fichier.csv</code>.
-        </p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Marque</th>
-              <th>Segment</th>
-              <th className="hide-mobile">Ville</th>
-              <th className="hide-mobile">Email</th>
-              <th>Statut</th>
-            </tr>
-          </thead>
-          <tbody>
-            {brands.map((b) => (
-              <tr key={b.id}>
-                <td>
-                  <Link href={`/marques/${b.id}`}>{b.name}</Link>{" "}
-                  {hasSireneOpposition(b) && <span className="badge warn">Opposition SIRENE</span>}
-                </td>
-                <td>{b.segment}</td>
-                <td className="hide-mobile">{b.city ?? ""}</td>
-                <td className="hide-mobile">{b.email ?? <span className="muted">aucun</span>}</td>
-                <td>
-                  <span className="badge">{isBrandStatus(b.status) ? BRAND_STATUSES[b.status] : b.status}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+
+      <div className="kpis">
+        {kpis.map((k) => (
+          <Link key={k.label} href={k.href} className="kpi">
+            <span className="kpi-value">{k.value}</span>
+            <span className="kpi-label">{k.label}</span>
+          </Link>
+        ))}
+      </div>
+
+      <h2>Point du jour</h2>
+      <section className="card">
+        {report ? (
+          <>
+            <p className="report">{report.report}</p>
+            <p className="muted">Chef d&apos;agence, {parisTime(report.started_at)}</p>
+          </>
+        ) : (
+          <p className="muted">Pas encore de point du jour. Il sera écrit par le chef d&apos;agence au premier passage des agents.</p>
+        )}
+      </section>
+
+      <div className="grid2">
+        <section>
+          <h2>Où en sont les marques</h2>
+          <div className="card">
+            {total === 0 ? (
+              <p className="muted">Aucune marque pour l&apos;instant.</p>
+            ) : (
+              Object.entries(BRAND_STATUSES)
+                .filter(([key]) => countOf(key) > 0)
+                .map(([key, label]) => (
+                  <Link key={key} href={`/marques?statut=${key}`} className="bar">
+                    <span className="bar-label">{label}</span>
+                    <span className="bar-track"><span style={{ width: `${(countOf(key) / max) * 100}%` }} /></span>
+                    <span className="bar-n">{countOf(key)}</span>
+                  </Link>
+                ))
+            )}
+          </div>
+        </section>
+        <section>
+          <h2>Derniers passages des agents</h2>
+          <div className="card">
+            {runs.length === 0 ? (
+              <p className="muted">Aucun passage pour l&apos;instant.</p>
+            ) : (
+              <ul className="runs">
+                {runs.map((r) => (
+                  <li key={r.id}>
+                    <strong>{isAgentName(r.agent) ? AGENTS[r.agent].label : r.agent}</strong>{" "}
+                    <span className={`badge ${r.status === "erreur" || r.status === "bloque" ? "warn" : r.status === "termine" ? "ok" : ""}`}>
+                      {RUN_STATUS[r.status] ?? r.status}
+                    </span>{" "}
+                    <span className="muted">{parisTime(r.started_at)}</span>
+                    <div className="muted">{r.error ?? r.summary ?? ""}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p><Link href="/agents">Tous les agents</Link></p>
+          </div>
+        </section>
+      </div>
     </>
   );
 }
