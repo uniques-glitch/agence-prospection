@@ -23,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/import">Importer</Link>
             <Link href="/parametres">Réglages</Link>
             <span className="spacer" />
-            <Link href="/compte" title="Mon compte">{user.name}</Link>
+            <Link href="/compte" title="Mon compte">Mon compte ({user.name})</Link>
             <form action={logoutAction}>
               <button type="submit">Se déconnecter</button>
             </form>
