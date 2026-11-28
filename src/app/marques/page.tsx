@@ -34,7 +34,10 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <h1>Marques ({total})</h1>
+      <div className="row" style={{ justifyContent: "space-between", marginTop: 0 }}>
+        <h1>Marques ({total})</h1>
+        <Link href="/marques/nouvelle" className="button primary">Ajouter une marque</Link>
+      </div>
       {missing.length > 0 && (
         <p className="notice">
           L'envoi est bloqué tant que ces réglages manquent : {missing.join(", ")}.{" "}
@@ -76,6 +79,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                   <Link href={`/marques/${b.id}`}>{b.name}</Link>{" "}
                   {hasSireneOpposition(b) && <span className="badge warn">Opposition SIRENE</span>}{" "}
                   {b.source === "agent" && <span className="badge">Trouvée par un agent</span>}
+                  {b.source === "manuel" && <span className="badge">Ajoutée à la main</span>}
                 </td>
                 <td>{b.segment}</td>
                 <td title={b.score_reason ?? ""}>{b.score !== null ? "★".repeat(b.score) : <span className="muted">-</span>}</td>

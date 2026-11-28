@@ -14,6 +14,8 @@ import { ensureSupportToken } from "@/lib/letters";
 import { AGENT_SETTINGS, isAgentName, settingNumber } from "@/lib/agents/config";
 import { runAll, startAgent } from "@/lib/agents/run";
 import { importBrandsCsv } from "@/lib/import-db";
+import { domainOf, normalizeName } from "@/lib/agents/context";
+import { normalizeWebsite } from "@/lib/agents/web";
 
 function text(form: FormData, key: string) {
   return String(form.get(key) ?? "").trim();
@@ -250,4 +252,62 @@ export async function changePasswordAction(_prev: PasswordState, form: FormData)
   await endOtherSessions(user.id);
   await logActivity(user.id, null, "mot de passe changé");
   return { message: "Mot de passe changé. Vos autres connexions (autres appareils) ont été fermées.", error: false };
+}
+
+// Ajout d'une marque à la main par un associé.
+export interface AddBrandState {
+  error: string | null;
+  values: Record<string, string>; // ce qui a été saisi, pour ne pas vider le formulaire en cas d'erreur
+  attempt: number;
+}
+
+const EMAIL_RE = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[a-z]{2,}$/i;
+
+export async function addBrandAction(prev: AddBrandState, form: FormData): Promise<AddBrandState> {
+  const user = await requireUser();
+  const values = Object.fromEntries(
+    ["name", "website", "email", "email_source", "contact_first_name", "segment", "country", "city", "language", "detail", "remark"].map(
+      (k) => [k, text(form, k)],
+    ),
+  );
+  const fail = (error: string): AddBrandState => ({ error, values, attempt: prev.attempt + 1 });
+  const name = text(form, "name");
+  const email = text(form, "email").toLowerCase();
+  const emailSource = text(form, "email_source");
+  const siteInput = text(form, "website");
+  const segment = text(form, "segment");
+  const language = text(form, "language");
+  if (!name) return fail("Indiquez le nom de la marque.");
+  if (email && !EMAIL_RE.test(email)) return fail("Cette adresse email ne semble pas valide.");
+  if (email && !emailSource) return fail("Indiquez où l'adresse a été trouvée : elle est citée dans le pied de l'email.");
+  const site = siteInput ? normalizeWebsite(siteInput) : null;
+  const domain = site ? domainOf(site) : null;
+  if (siteInput && !domain) return fail("L'adresse du site ne semble pas valide.");
+
+  const existing = await query<{ id: number; name: string; website: string | null }>("SELECT id, name, website FROM brands");
+  const key = normalizeName(name);
+  const twin = existing.find((b) => normalizeName(b.name) === key || (domain && domainOf(b.website) === domain));
+  if (twin) return fail(`Cette marque est déjà dans la liste : ${twin.name}. Complétez plutôt sa fiche (Marques → ${twin.name}).`);
+
+  const rows = await query<{ id: number }>(
+    `INSERT INTO brands (name, segment, city, website, email, email_type, email_source, contact_first_name, detail, remark, country, language, source)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'manuel') RETURNING id`,
+    [
+      name,
+      ["A", "B", "C"].includes(segment) ? segment : "A",
+      text(form, "city") || null,
+      domain,
+      email || null,
+      email ? (text(form, "contact_first_name") ? "nominative" : "générique") : null,
+      emailSource || null,
+      text(form, "contact_first_name") || null,
+      text(form, "detail") || null,
+      text(form, "remark") || null,
+      text(form, "country") || "France",
+      language === "en" ? "en" : "fr",
+    ],
+  );
+  await logActivity(user.id, rows[0].id, "marque ajoutée à la main", email ? "avec email" : "sans email");
+  revalidatePath("/marques");
+  redirect(`/marques/${rows[0].id}`);
 }
