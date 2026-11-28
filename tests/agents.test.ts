@@ -58,3 +58,10 @@ test("marque étrangère : modèles en anglais, mêmes éléments à remplir", (
   }
   assert.match(withoutMissingFirstName(templatesForSegment("B", "en").email1!.body, ""), /^Hello,\n/);
 });
+
+test("règle du mot de passe", async () => {
+  const { passwordProblem } = await import("../src/lib/password.ts");
+  assert.match(passwordProblem("court", "a@b.fr") ?? "", /10 caractères/);
+  assert.match(passwordProblem("a@b.fr.long", "A@B.FR.LONG") ?? "", /adresse email/);
+  assert.equal(passwordProblem("lapin-bleu-2026", "a@b.fr"), null);
+});

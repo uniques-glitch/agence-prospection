@@ -88,3 +88,10 @@ export async function requireUser(): Promise<User> {
   if (!user) redirect("/login");
   return user;
 }
+
+// Ferme les autres sessions de l'utilisateur (après un changement de mot de passe).
+export async function endOtherSessions(userId: number) {
+  const jar = await cookies();
+  const token = jar.get(COOKIE)?.value ?? "";
+  await query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2", [userId, hashToken(token)]);
+}
