@@ -37,7 +37,7 @@ npm run user:create -- prenom@exemple.fr "Prénom"   # affiche un mot de passe p
 npm run dev                   # http://localhost:3000
 ```
 
-`npm run user:create` sur une adresse existante remplace son mot de passe.
+`npm run user:create` sur une adresse existante remplace son mot de passe. Chaque associé peut ensuite choisir son propre mot de passe : lien « Mon compte » en haut à droite.
 
 ## Agents
 

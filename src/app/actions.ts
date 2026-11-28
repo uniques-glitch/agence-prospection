@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { checkCredentials, endSession, requireUser, startSession } from "@/lib/auth";
+import { checkCredentials, endOtherSessions, endSession, requireUser, startSession } from "@/lib/auth";
+import { hashPassword, passwordProblem } from "@/lib/password";
 import { getBrand, getDrafts } from "@/lib/brands";
 import { logActivity, query } from "@/lib/db";
 import { getSettings, placeholderValues, SETTING_FIELDS } from "@/lib/settings";
@@ -225,4 +226,26 @@ export async function saveAgentSettingsAction(form: FormData) {
   }
   await logActivity(user.id, null, "réglages des agents modifiés");
   revalidatePath("/agents");
+}
+
+export interface PasswordState {
+  message: string | null;
+  error: boolean;
+}
+
+export async function changePasswordAction(_prev: PasswordState, form: FormData): Promise<PasswordState> {
+  const user = await requireUser();
+  const current = String(form.get("current") ?? "");
+  const next = String(form.get("next") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  if (!(await checkCredentials(user.email, current))) {
+    return { message: "Mot de passe actuel incorrect. Après 5 essais, le compte est bloqué 15 minutes.", error: true };
+  }
+  if (next !== confirm) return { message: "Les deux nouveaux mots de passe ne sont pas identiques.", error: true };
+  const problem = passwordProblem(next, user.email);
+  if (problem) return { message: problem, error: true };
+  await query("UPDATE users SET password_hash = $2 WHERE id = $1", [user.id, await hashPassword(next)]);
+  await endOtherSessions(user.id);
+  await logActivity(user.id, null, "mot de passe changé");
+  return { message: "Mot de passe changé. Vos autres connexions (autres appareils) ont été fermées.", error: false };
 }
