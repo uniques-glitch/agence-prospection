@@ -86,7 +86,7 @@ export async function runRedaction(ctx: AgentContext): Promise<AgentResult> {
     `SELECT * FROM brands
      WHERE status = 'a_rediger' AND email IS NOT NULL AND detail IS NOT NULL
        AND coalesce(lower(sirene_opposition), '') NOT LIKE 'oui%'
-     ORDER BY created_at LIMIT $1`,
+     ORDER BY score DESC NULLS LAST, created_at LIMIT $1`,
     [limit],
   );
   if (brands.length === 0) return { items: 0, summary: "Aucune marque prête à rédiger (il faut un email et un détail)." };

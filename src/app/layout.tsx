@@ -20,6 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/">Tableau de bord</Link>
             <Link href="/agents">Agents</Link>
             <Link href="/marques">Marques</Link>
+            <Link href="/lettres">Lettres</Link>
             <Link href="/import">Importer</Link>
             <Link href="/parametres">Réglages</Link>
             <span className="spacer" />

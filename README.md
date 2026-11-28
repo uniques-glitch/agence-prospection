@@ -20,6 +20,8 @@ Webapp interne des associés : des agents trouvent des marques, lisent leurs sit
   - Chaque passage est noté dans le journal avec son coût. Les agents s'arrêtent au plafond mensuel réglé sur la page Agents.
   - Envoi et Réponses viendront quand la société et la boîte d'envoi existeront.
 - Marques internationales : pays et langue des emails sur chaque fiche, modèles en anglais.
+- Note des marques : l'agent Enrichissement donne à chaque marque une note de 1 à 5 (chances de réponse). La liste et l'agent Rédaction passent d'abord par les mieux notées.
+- Signature en ligne de la lettre d'intention : chaque marque a un lien personnel (`/soutien/…`, sans connexion) avec la présentation, la vidéo de démo et la lettre déjà remplie. La relance 1 contient ce lien. Une lettre signée passe la marque en « Lettre reçue » et apparaît dans le menu « Lettres », imprimable en PDF.
 
 **Aucun email ne part.** Le bouton « Envoyer » reste bloqué : l'envoi sera branché quand la société, le nom de l'app et la boîte d'envoi existeront.
 

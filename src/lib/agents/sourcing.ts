@@ -60,6 +60,7 @@ export async function runSourcing(ctx: AgentContext): Promise<AgentResult> {
     system: `Tu es l'agent Sourcing d'une petite équipe qui prépare le lancement d'une application de shopping en photos et en vidéos, au style sobre et haut de gamme. Tu cherches des marques de prêt-à-porter qui pourraient soutenir le projet. ${STYLE_RULES}`,
     prompt: `Trouve ${wanted} marques de prêt-à-porter réelles et actives, avec un site officiel où elles vendent leurs vêtements.
 Mélange des marques françaises et internationales, surtout des créateurs et jeunes marques (segment A) et des marques établies (segment B). Évite les grandes maisons de luxe et les enseignes de grande distribution.
+Bonnes sources : listes d'exposants des salons (Who's Next, Première Classe, Man/Woman, Pitti Uomo, CIFF Copenhague, Tranoï), showrooms de créateurs, sélections des concept stores. Évite les pays où l'email de prospection non sollicité est très encadré (Allemagne, Autriche).
 Vérifie chaque marque et son site avec la recherche web. Ne propose aucune marque que tu n'as pas vue en ligne.
 
 Ces marques sont déjà dans la liste, ne les propose pas :

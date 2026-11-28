@@ -78,3 +78,20 @@ code { font-size: 13px; background: #eee9e1; padding: 1px 5px; border-radius: 4p
 .agent form { margin-top: auto; }
 .agent.later { opacity: 0.6; }
 header.top { flex-wrap: wrap; row-gap: 8px; }
+.support { max-width: 720px; margin: 0 auto; }
+.support h1 { font-size: 26px; }
+.video { position: relative; padding-top: 56.25%; border-radius: 8px; overflow: hidden; background: #000; margin-bottom: 8px; }
+.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+label.check { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); font-size: 14px; margin: 16px 0 4px; }
+label.check input { width: auto; margin-top: 3px; }
+.letter { max-width: 680px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 48px 56px; }
+.letter-text { white-space: pre-wrap; font: inherit; font-size: 15px; line-height: 1.7; margin: 0 0 24px; }
+@media print {
+  header.top, .no-print { display: none !important; }
+  body { background: #fff; }
+  main { padding: 0; }
+  .letter { border: 0; padding: 0; }
+}
+@media (max-width: 700px) {
+  .letter { padding: 24px 20px; }
+}

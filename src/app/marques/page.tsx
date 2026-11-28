@@ -13,8 +13,8 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
   const filter = statut && isBrandStatus(statut) ? statut : null;
   const brands = await query<Brand>(
     filter
-      ? "SELECT * FROM brands WHERE status = $1 ORDER BY segment, name"
-      : "SELECT * FROM brands ORDER BY segment, name",
+      ? "SELECT * FROM brands WHERE status = $1 ORDER BY score DESC NULLS LAST, segment, name"
+      : "SELECT * FROM brands ORDER BY score DESC NULLS LAST, segment, name",
     filter ? [filter] : [],
   );
   const counts = await query<{ status: string; n: string }>(
@@ -53,6 +53,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
             <tr>
               <th>Marque</th>
               <th>Segment</th>
+              <th title="Chances de réponse, notées par l'agent Enrichissement">Note</th>
               <th className="hide-mobile">Ville, pays</th>
               <th className="hide-mobile">Email</th>
               <th>Statut</th>
@@ -67,6 +68,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                   {b.source === "agent" && <span className="badge">Trouvée par un agent</span>}
                 </td>
                 <td>{b.segment}</td>
+                <td title={b.score_reason ?? ""}>{b.score !== null ? "★".repeat(b.score) : <span className="muted">-</span>}</td>
                 <td className="hide-mobile">{[b.city, b.country !== "France" ? b.country : null].filter(Boolean).join(", ")}</td>
                 <td className="hide-mobile">{b.email ?? <span className="muted">aucun</span>}</td>
                 <td>
