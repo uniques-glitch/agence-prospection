@@ -150,7 +150,7 @@ export async function runEnrichment(ctx: AgentContext): Promise<AgentResult> {
   const limit = Math.round(settingNumber(settings.enrich_per_run, 15, 50));
   const brands = await query<Brand>(
     `SELECT * FROM brands
-     WHERE website IS NOT NULL AND enriched_at IS NULL AND status = 'a_rediger'
+     WHERE website IS NOT NULL AND enriched_at IS NULL AND status IN ('a_enrichir', 'a_rediger')
        AND (email IS NULL OR detail IS NULL OR contact_first_name IS NULL)
      ORDER BY (email IS NULL) DESC, created_at LIMIT $1`,
     [limit],

@@ -10,13 +10,21 @@ export const dynamic = "force-dynamic";
 export default async function BrandsPage({ searchParams }: { searchParams: Promise<{ statut?: string }> }) {
   await requireUser();
   const { statut } = await searchParams;
+  const withEmail = statut === "avec_email";
   const filter = statut && isBrandStatus(statut) ? statut : null;
+  const order = "ORDER BY score DESC NULLS LAST, segment, name";
   const brands = await query<Brand>(
-    filter
-      ? "SELECT * FROM brands WHERE status = $1 ORDER BY score DESC NULLS LAST, segment, name"
-      : "SELECT * FROM brands ORDER BY score DESC NULLS LAST, segment, name",
+    withEmail
+      ? `SELECT * FROM brands WHERE email IS NOT NULL AND btrim(email) <> '' ${order}`
+      : filter
+        ? `SELECT * FROM brands WHERE status = $1 ${order}`
+        : `SELECT * FROM brands ${order}`,
     filter ? [filter] : [],
   );
+  const [emailCount, seenCount] = await Promise.all([
+    query<{ n: string }>("SELECT count(*) AS n FROM brands WHERE email IS NOT NULL AND btrim(email) <> ''"),
+    query<{ n: string }>("SELECT count(*) AS n FROM sourcing_seen WHERE outcome <> 'ajoutee'"),
+  ]);
   const counts = await query<{ status: string; n: string }>(
     "SELECT status, count(*) AS n FROM brands GROUP BY status",
   );
@@ -34,7 +42,8 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
         </p>
       )}
       <nav className="filters" aria-label="Filtrer par statut">
-        <Link href="/marques" className={!filter ? "on" : ""}>Toutes ({total})</Link>
+        <Link href="/marques" className={!filter && !withEmail ? "on" : ""}>Toutes ({total})</Link>
+        <Link href="/marques?statut=avec_email" className={withEmail ? "on" : ""}>Avec email ({emailCount[0]?.n ?? 0})</Link>
         {Object.entries(BRAND_STATUSES)
           .filter(([key]) => countOf(key) > 0)
           .map(([key, label]) => (
@@ -42,6 +51,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
               {label} ({countOf(key)})
             </Link>
           ))}
+        <Link href="/marques/deja-regardees">Déjà regardées par le sourcing ({seenCount[0]?.n ?? 0})</Link>
       </nav>
       {brands.length === 0 ? (
         <p className="card">

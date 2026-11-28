@@ -1,5 +1,6 @@
 // Statuts d'une marque, dans l'ordre du parcours.
 export const BRAND_STATUSES = {
+  a_enrichir: "Sans email",
   a_rediger: "À rédiger",
   a_valider: "À valider",
   prete: "Prête à envoyer",
