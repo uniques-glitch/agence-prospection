@@ -45,7 +45,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
       </nav>
       {brands.length === 0 ? (
         <p className="card">
-          Aucune marque. Importez la liste avec <code>npm run marques:import -- fichier.csv</code>.
+          Aucune marque pour l&apos;instant. <Link href="/import">Importer un fichier CSV</Link>
         </p>
       ) : (
         <table>

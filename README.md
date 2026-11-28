@@ -8,6 +8,7 @@ Webapp interne des associés pour préparer les emails qui demandent aux marques
 - Liste des marques importée depuis le CSV de prospection, avec filtres par statut et un repère sur les sociétés en opposition SIRENE.
 - Fiche marque : prénom du contact, détail précis cité dans l'email, segment, statut.
 - Emails préparés à partir des modèles (email 1, relance 1, relance 2 ; un seul message pour le segment C). Chaque email se modifie puis se valide. Un email qui contient encore un élément entre accolades, comme `{App}` ou `{Prénom}`, ne peut pas être validé.
+- Import des marques depuis un fichier CSV, directement dans l'application (menu « Importer »).
 - Réglages communs : nom de l'app, raison sociale, SIREN, ville du siège, liens de confidentialité et de désinscription, adresse d'envoi.
 - Historique : qui a modifié ou validé quoi, et quand.
 
@@ -46,6 +47,16 @@ npm run build
 - `src/app/` : les pages (liste, fiche marque, réglages, connexion) et les actions du serveur (`actions.ts`).
 - `scripts/` : migration, création de compte, import du CSV.
 
-## Mise en ligne (plus tard)
+## Mise en ligne sur AlwaysData
 
-Prévue chez un hébergeur en France ou dans l'UE (Clever Cloud ou Scaleway), avec PostgreSQL chez le même hébergeur. En production : `COOKIE_SECURE=true`, HTTPS obligatoire, `npm run build` puis `npm start`.
+Compte `agence-lb`, serveurs à Paris. Dans le terminal SSH :
+
+```bash
+cd ~/agence-prospection
+git pull                 # récupère la dernière version
+npm ci
+npm run db:migrate
+npm run build
+```
+
+Puis redémarrer le site dans Web → Sites. Le site est de type Node.js, avec la commande `npx next start -H $IP -p $PORT` et le répertoire de travail `agence-prospection`. Le fichier `.env` du serveur contient `DATABASE_URL` et `COOKIE_SECURE=true` ; il n'est jamais envoyé sur GitHub.

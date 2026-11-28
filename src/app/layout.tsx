@@ -18,6 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <header className="top">
             <Link href="/" className="brand">Agence de prospection</Link>
             <Link href="/">Marques</Link>
+            <Link href="/import">Importer</Link>
             <Link href="/parametres">Réglages</Link>
             <span className="spacer" />
             <span className="hide-mobile">{user.name}</span>

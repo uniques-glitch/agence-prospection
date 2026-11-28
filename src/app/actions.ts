@@ -8,6 +8,7 @@ import { logActivity, query } from "@/lib/db";
 import { getSettings, placeholderValues, SETTING_FIELDS } from "@/lib/settings";
 import { isBrandStatus, BRAND_STATUSES } from "@/lib/statuses";
 import { fillPlaceholders, missingPlaceholders, templatesForSegment } from "@/lib/templates";
+import { importBrandsCsv } from "@/lib/import-db";
 
 function text(form: FormData, key: string) {
   return String(form.get(key) ?? "").trim();
@@ -171,4 +172,31 @@ export async function saveSettingsAction(form: FormData) {
   await logActivity(user.id, null, "réglages modifiés");
   revalidatePath("/parametres");
   revalidatePath("/");
+}
+
+export interface ImportState {
+  message: string | null;
+  error: boolean;
+}
+
+export async function importCsvAction(_prev: ImportState, form: FormData): Promise<ImportState> {
+  const user = await requireUser();
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { message: "Choisissez un fichier CSV.", error: true };
+  if (file.size > 2 * 1024 * 1024) return { message: "Fichier trop gros (2 Mo au plus).", error: true };
+  const content = await file.text();
+  const header = content.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "";
+  if (!header.split(";").map((h) => h.trim()).includes("Marque")) {
+    return {
+      message: "Ce fichier n'a pas de colonne « Marque ». Il faut un CSV séparé par des points-virgules, comme la liste pilote.",
+      error: true,
+    };
+  }
+  const r = await importBrandsCsv(content);
+  await logActivity(user.id, null, "import CSV", `${file.name} : ${r.created} ajoutées, ${r.updated} mises à jour`);
+  revalidatePath("/");
+  return {
+    message: `${r.created} marques ajoutées, ${r.updated} mises à jour${r.skipped ? `, ${r.skipped} lignes ignorées (sans nom de marque)` : ""}.`,
+    error: false,
+  };
 }
