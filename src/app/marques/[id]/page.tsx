@@ -5,6 +5,7 @@ import { getBrand, getDrafts, hasSireneOpposition } from "@/lib/brands";
 import { query } from "@/lib/db";
 import { fillPlaceholders, footerFor, missingPlaceholders } from "@/lib/templates";
 import { getSettings, missingSettings, placeholderValues } from "@/lib/settings";
+import { formatDate, getLetter, supportLink } from "@/lib/letters";
 import { BRAND_STATUSES, STEP_LABELS } from "@/lib/statuses";
 import {
   generateDraftsAction,
@@ -32,6 +33,8 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
     ),
   ]);
   const values = placeholderValues(settings, brand);
+  const letter = await getLetter(brand.id);
+  const link = brand.support_token ? supportLink(settings.url_publique, brand.support_token) : null;
   const footer = fillPlaceholders(footerFor(brand.language), values);
   const blockers = [
     ...missingSettings(settings).map((s) => `réglage manquant : ${s}`),
@@ -59,6 +62,9 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
         </div>
         {brand.remark && <p className="muted">Remarque : {brand.remark}</p>}
         {brand.agent_note && <p className="muted">Note de l'agent : {brand.agent_note}</p>}
+        {brand.score !== null && (
+          <p className="muted">Chances de réponse : {"★".repeat(brand.score)}{"☆".repeat(5 - brand.score)} {brand.score_reason ? `(${brand.score_reason})` : ""}</p>
+        )}
         <form action={updateBrandAction} key={brand.updated_at.toISOString()}>
           <input type="hidden" name="id" value={brand.id} />
           <div className="grid2">
@@ -106,6 +112,25 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
             <button className="secondary" type="submit">Enregistrer la fiche</button>
           </div>
         </form>
+      </section>
+
+      <h2>Lettre d'intention</h2>
+      <section className="card">
+        {letter ? (
+          <p>
+            Signée en ligne le {formatDate(letter.signed_at, "fr")} par {letter.signer_first} {letter.signer_last}, {letter.signer_role}{" "}
+            ({letter.signer_email}). <Link href={`/soutien/${brand.support_token}/lettre`}>Voir la lettre</Link>
+          </p>
+        ) : link ? (
+          <p>
+            Pas encore signée. Lien de signature de la marque : <a href={link} target="_blank" rel="noreferrer">{link}</a>
+          </p>
+        ) : (
+          <p className="muted">
+            Pas encore signée. Le lien de signature apparaît quand les emails sont préparés et que l&apos;adresse publique du site
+            est remplie dans les réglages.
+          </p>
+        )}
       </section>
 
       <h2>Emails</h2>

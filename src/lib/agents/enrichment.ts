@@ -11,6 +11,8 @@ interface Fiche {
   prenom: string;
   detail: string;
   note: string;
+  score: number;
+  raison_score: string;
 }
 
 const TOOL = {
@@ -33,8 +35,14 @@ const TOOL = {
         description: "Détail précis et vérifiable sur la marque, cité dans l'email.",
       },
       note: { type: "string", description: "Une phrase pour l'équipe : ce qui a été trouvé ou ce qui manque." },
+      score: {
+        type: "integer",
+        enum: [1, 2, 3, 4, 5],
+        description: "Chances que la marque réponde et soutienne le projet, de 1 (faibles) à 5 (fortes).",
+      },
+      raison_score: { type: "string", description: "Quelques mots qui justifient la note." },
     },
-    required: ["email", "type_email", "prenom", "detail", "note"],
+    required: ["email", "type_email", "prenom", "detail", "note", "score", "raison_score"],
     additionalProperties: false,
   },
 };
@@ -73,6 +81,7 @@ Adresses email trouvées sur le site : ${emails.length ? emails.join(", ") : "au
 1. Email : choisis l'adresse la plus adaptée pour parler d'un partenariat (presse, partenariats, contact général, ou l'adresse nominative d'une fondatrice). Évite les adresses de commandes, retours ou service client si une autre existe. Si aucune adresse n'est dans la liste, rends une chaîne vide.
 2. Prénom : seulement s'il est écrit sur le site et que la personne dirige la marque.
 3. Détail : en ${lang}, un groupe nominal court qui suit naturellement ${intro} et qui cite quelque chose de concret vu sur le site (une pièce, une collection, une matière, une façon de fabriquer). Exemple : « votre veste Margot en lin lavé ». Pas de compliment vague.
+4. Note de 1 à 5 les chances que la marque réponde et accepte de soutenir une application de shopping en photos et vidéos. Plus haut : marque indépendante ou jeune, beaux visuels, boutique en ligne active, nouveautés récentes, adresse nominative de la fondatrice. Plus bas : grande enseigne, site peu soigné ou à l'abandon, seulement une adresse de service client.
 
 Pages du site :
 ${pagesForPrompt(pages)}
@@ -113,6 +122,7 @@ Rends le résultat avec l'outil enregistrer_fiche.`,
        detail = COALESCE(detail, $6),
        company = COALESCE(company, $7), siren = COALESCE(siren, $8),
        sirene_opposition = COALESCE(sirene_opposition, $9),
+       score = $11, score_reason = $12,
        enriched_at = now(), agent_note = $10, updated_at = now()
      WHERE id = $1`,
     [
@@ -126,6 +136,8 @@ Rends le résultat avec l'outil enregistrer_fiche.`,
       siren,
       opposition,
       notes.filter(Boolean).join(" "),
+      Math.min(5, Math.max(1, Math.round(fiche.score))) || null,
+      fiche.raison_score.trim() || null,
     ],
   );
   const found = [email && !brand.email && "email", firstName && "prénom", detail && "détail", siren && "SIREN"].filter(Boolean);

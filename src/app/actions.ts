@@ -10,6 +10,7 @@ import { getSettings, placeholderValues, SETTING_FIELDS } from "@/lib/settings";
 import { isBrandStatus, BRAND_STATUSES } from "@/lib/statuses";
 import { fillPlaceholders, missingPlaceholders } from "@/lib/templates";
 import { createDraftsForBrand } from "@/lib/drafts";
+import { ensureSupportToken } from "@/lib/letters";
 import { AGENT_SETTINGS, isAgentName, settingNumber } from "@/lib/agents/config";
 import { runAll, startAgent } from "@/lib/agents/run";
 import { importBrandsCsv } from "@/lib/import-db";
@@ -94,7 +95,8 @@ export async function refillDraftAction(form: FormData) {
   if (!draft) return;
   const brand = await getBrand(draft.brand_id);
   if (!brand) return;
-  const values = placeholderValues(await getSettings(), brand);
+  const token = await ensureSupportToken(brand.id);
+  const values = placeholderValues(await getSettings(), { ...brand, support_token: token });
   await query(
     `UPDATE drafts SET subject = $2, body = $3, status = 'a_valider', validated_by = NULL,
        validated_at = NULL, updated_by = $4, updated_at = now() WHERE id = $1`,

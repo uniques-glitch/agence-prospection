@@ -53,7 +53,7 @@ test("marque étrangère : modèles en anglais, mêmes éléments à remplir", (
       const f = missingPlaceholders(fr[step]!.subject + fr[step]!.body).sort();
       const e = missingPlaceholders(en[step]!.subject + en[step]!.body).sort();
       assert.deepEqual(e, f);
-      assert.doesNotMatch(en[step]!.body, /Bonjour|lettre/);
+      assert.doesNotMatch(en[step]!.body, /Bonjour|lettre d'intention|Merci/);
     }
   }
   assert.match(withoutMissingFirstName(templatesForSegment("B", "en").email1!.body, ""), /^Hello,\n/);
@@ -64,4 +64,25 @@ test("règle du mot de passe", async () => {
   assert.match(passwordProblem("court", "a@b.fr") ?? "", /10 caractères/);
   assert.match(passwordProblem("a@b.fr.long", "A@B.FR.LONG") ?? "", /adresse email/);
   assert.equal(passwordProblem("lapin-bleu-2026", "a@b.fr"), null);
+});
+
+test("lettre d'intention : texte du modèle, en français et en anglais", async () => {
+  const { letterText, videoEmbed, supportLink } = await import("../src/lib/letters.ts");
+  const f = { company: "SAS Rouje", firstName: "Léa", lastName: "Martin", role: "fondatrice", city: "Paris", appName: "NomApp", holders: "ses fondateurs", date: "1 décembre 2026" };
+  const fr = letterText("fr", f);
+  assert.match(fr, /SAS Rouje, représentée par Léa Martin, fondatrice/);
+  assert.match(fr, /ni un engagement d'achat, ni un engagement de paiement, ni un contrat/);
+  assert.match(letterText("en", f), /neither a purchase commitment/);
+  assert.equal(videoEmbed("https://youtu.be/abcDEF123"), "https://www.youtube-nocookie.com/embed/abcDEF123");
+  assert.equal(videoEmbed("https://vimeo.com/12345"), "https://player.vimeo.com/video/12345?dnt=1");
+  assert.equal(videoEmbed("https://exemple.fr/video.mp4"), null);
+  assert.equal(supportLink("https://site.fr/", "tok"), "https://site.fr/soutien/tok");
+  assert.equal(supportLink("", "tok"), null);
+});
+
+test("la relance donne le lien de signature", () => {
+  const body = templatesForSegment("A").relance1!.body;
+  assert.match(body, /\{Lien lettre\}/);
+  const filled = fillPlaceholders(body, { Prénom: "Léa", App: "NomApp", Marque: "Rouje", détail: "x", "Lien lettre": "https://site.fr/soutien/abc" });
+  assert.deepEqual(missingPlaceholders(filled), []);
 });

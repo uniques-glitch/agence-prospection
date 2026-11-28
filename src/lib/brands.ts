@@ -21,6 +21,9 @@ export interface Brand {
   source: string;
   enriched_at: Date | null;
   agent_note: string | null;
+  score: number | null;
+  score_reason: string | null;
+  support_token: string | null;
   updated_at: Date;
 }
 

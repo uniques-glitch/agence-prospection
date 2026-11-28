@@ -32,7 +32,9 @@ Tiago`,
 
 Je reviens vers vous au sujet de {App}. Chaque lettre de marque compte dans notre dossier de financement, et celle de {Marque} aurait du poids : {détail} montre exactement ce que nous voulons mettre en avant.
 
-La lettre tient en quelques lignes. Je peux vous envoyer un modèle prêt à signer, ou vous montrer la démo en 15 minutes si vous préférez voir l'application avant.
+La lettre tient en quelques lignes et se signe en ligne en deux minutes : {Lien lettre}
+
+Si vous préférez voir l'application avant, je peux vous montrer la démo en 15 minutes.
 
 Tiago`,
     },
@@ -64,7 +66,9 @@ Tiago`,
 
 Pour préciser ma demande : la lettre dit seulement que {Marque} envisage de vendre sur {App} une fois l'application lancée. Elle ne vous engage à rien.
 
-Je peux vous envoyer le modèle, ou vous présenter la démo en 20 minutes. Qu'est-ce qui vous arrange ?
+Elle se signe en ligne en deux minutes : {Lien lettre}
+
+Je peux aussi vous présenter la démo en 20 minutes, si vous le souhaitez.
 
 Tiago`,
     },
@@ -122,7 +126,9 @@ Tiago`,
 
 I'm following up about {App}. Every brand letter counts in our funding file, and one from {Marque} would carry weight: {détail} shows exactly what we want to put forward.
 
-The letter is only a few lines long. I can send you a ready-to-sign template, or show you the demo in 15 minutes if you'd like to see the app first.
+The letter is only a few lines long and can be signed online in two minutes: {Lien lettre}
+
+If you'd like to see the app first, I can show you the demo in 15 minutes.
 
 Tiago`,
     },
@@ -154,7 +160,9 @@ Tiago`,
 
 To clarify my request: the letter only states that {Marque} is considering selling on {App} once the app launches. It commits you to nothing.
 
-I can send you the template, or present the demo in 20 minutes. Which suits you best?
+It can be signed online in two minutes: {Lien lettre}
+
+I can also present the demo in 20 minutes if you wish.
 
 Tiago`,
     },
