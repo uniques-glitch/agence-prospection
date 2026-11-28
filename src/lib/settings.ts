@@ -12,6 +12,7 @@ export const SETTING_FIELDS = [
   { key: "url_publique", label: "Adresse publique du site", placeholder: "Lien lettre", hint: "Sert au lien de signature envoyé aux marques. Ex. https://agence-lb.alwaysdata.net, puis plus tard une adresse sur le domaine de l'app." },
   { key: "porteurs_projet", label: "Porteurs du projet (cités dans la lettre)", placeholder: "Porteurs du projet", hint: "Ex. les prénoms et noms des fondateurs, ou le nom de la société une fois créée." },
   { key: "video_demo", label: "Lien de la vidéo de démo (facultatif)", placeholder: "Vidéo", hint: "Lien YouTube ou Vimeo, non répertorié. Affichée sur la page de signature.", optional: true },
+  { key: "lien_app", label: "Lien vers la version test de l'app (facultatif)", placeholder: "Lien app", hint: "Visible seulement par les associés, dans Ressources. Ex. le lien de partage Lovable.", optional: true },
 ] as const;
 
 export type SettingKey = (typeof SETTING_FIELDS)[number]["key"];

@@ -95,3 +95,5 @@ label.check input { width: auto; margin-top: 3px; }
 @media (max-width: 700px) {
   .letter { padding: 24px 20px; }
 }
+
+.demo-video { display: block; width: 100%; max-width: 360px; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; margin: 8px 0; }
