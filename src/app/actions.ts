@@ -1,0 +1,174 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { checkCredentials, endSession, requireUser, startSession } from "@/lib/auth";
+import { getBrand, getDrafts } from "@/lib/brands";
+import { logActivity, query } from "@/lib/db";
+import { getSettings, placeholderValues, SETTING_FIELDS } from "@/lib/settings";
+import { isBrandStatus, BRAND_STATUSES } from "@/lib/statuses";
+import { fillPlaceholders, missingPlaceholders, templatesForSegment } from "@/lib/templates";
+
+function text(form: FormData, key: string) {
+  return String(form.get(key) ?? "").trim();
+}
+
+export interface LoginState {
+  error: string | null;
+  email: string;
+}
+
+export async function loginAction(_prev: LoginState, form: FormData): Promise<LoginState> {
+  const email = text(form, "email");
+  const user = await checkCredentials(email, String(form.get("password") ?? ""));
+  if (!user) {
+    return { email, error: "Email ou mot de passe incorrect. Après 5 essais, le compte est bloqué 15 minutes." };
+  }
+  await startSession(user.id);
+  await logActivity(user.id, null, "connexion");
+  redirect("/");
+}
+
+export async function logoutAction() {
+  await endSession();
+  redirect("/login");
+}
+
+export async function updateBrandAction(form: FormData) {
+  const user = await requireUser();
+  const id = Number(form.get("id"));
+  const brand = await getBrand(id);
+  if (!brand) return;
+  const status = text(form, "status");
+  const segment = text(form, "segment");
+  await query(
+    `UPDATE brands SET contact_first_name = $2, detail = $3, email = $4, email_source = $5,
+       segment = $6, status = $7, updated_at = now() WHERE id = $1`,
+    [
+      id,
+      text(form, "contact_first_name") || null,
+      text(form, "detail") || null,
+      text(form, "email") || null,
+      text(form, "email_source") || null,
+      ["A", "B", "C"].includes(segment) ? segment : brand.segment,
+      isBrandStatus(status) ? status : brand.status,
+    ],
+  );
+  const changes = [];
+  if (status !== brand.status && isBrandStatus(status)) changes.push(`statut : ${BRAND_STATUSES[status]}`);
+  await logActivity(user.id, id, "fiche modifiée", changes.join(", ") || undefined);
+  revalidatePath(`/marques/${id}`);
+  revalidatePath("/");
+}
+
+// Prépare les emails de la marque à partir des modèles de son segment.
+// Les emails déjà écrits ne sont pas écrasés.
+export async function generateDraftsAction(form: FormData) {
+  const user = await requireUser();
+  const id = Number(form.get("id"));
+  const brand = await getBrand(id);
+  if (!brand) return;
+  const values = placeholderValues(await getSettings(), brand);
+  const templates = templatesForSegment(brand.segment);
+  for (const [step, tpl] of Object.entries(templates)) {
+    await query(
+      `INSERT INTO drafts (brand_id, step, subject, body, updated_by)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (brand_id, step) DO NOTHING`,
+      [id, step, fillPlaceholders(tpl.subject, values), fillPlaceholders(tpl.body, values), user.id],
+    );
+  }
+  if (brand.status === "a_rediger") {
+    await query("UPDATE brands SET status = 'a_valider', updated_at = now() WHERE id = $1", [id]);
+  }
+  await logActivity(user.id, id, "emails préparés");
+  revalidatePath(`/marques/${id}`);
+  revalidatePath("/");
+}
+
+// Remplit à nouveau les éléments entre accolades avec les infos à jour de la fiche et des réglages.
+export async function refillDraftAction(form: FormData) {
+  const user = await requireUser();
+  const draftId = Number(form.get("draft_id"));
+  const rows = await query<{ brand_id: number; subject: string; body: string }>(
+    "SELECT brand_id, subject, body FROM drafts WHERE id = $1",
+    [draftId],
+  );
+  const draft = rows[0];
+  if (!draft) return;
+  const brand = await getBrand(draft.brand_id);
+  if (!brand) return;
+  const values = placeholderValues(await getSettings(), brand);
+  await query(
+    `UPDATE drafts SET subject = $2, body = $3, status = 'a_valider', validated_by = NULL,
+       validated_at = NULL, updated_by = $4, updated_at = now() WHERE id = $1`,
+    [draftId, fillPlaceholders(draft.subject, values), fillPlaceholders(draft.body, values), user.id],
+  );
+  await refreshBrandStatus(draft.brand_id);
+  revalidatePath(`/marques/${draft.brand_id}`);
+}
+
+export async function saveDraftAction(form: FormData) {
+  const user = await requireUser();
+  const draftId = Number(form.get("draft_id"));
+  const subject = text(form, "subject");
+  const body = String(form.get("body") ?? "").replace(/\r\n/g, "\n").trim();
+  const rows = await query<{ brand_id: number }>(
+    `UPDATE drafts SET subject = $2, body = $3, status = 'a_valider', validated_by = NULL,
+       validated_at = NULL, updated_by = $4, updated_at = now() WHERE id = $1 RETURNING brand_id`,
+    [draftId, subject, body, user.id],
+  );
+  const brandId = rows[0]?.brand_id;
+  if (!brandId) return;
+  await logActivity(user.id, brandId, "email modifié");
+  await refreshBrandStatus(brandId);
+  revalidatePath(`/marques/${brandId}`);
+}
+
+export async function validateDraftAction(form: FormData) {
+  const user = await requireUser();
+  const draftId = Number(form.get("draft_id"));
+  const rows = await query<{ brand_id: number; subject: string; body: string; step: string }>(
+    "SELECT brand_id, subject, body, step FROM drafts WHERE id = $1",
+    [draftId],
+  );
+  const draft = rows[0];
+  if (!draft) return;
+  // Un email avec des éléments entre accolades ne peut pas être validé.
+  if (missingPlaceholders(draft.subject + "\n" + draft.body).length > 0) return;
+  await query(
+    "UPDATE drafts SET status = 'validee', validated_by = $2, validated_at = now() WHERE id = $1",
+    [draftId, user.id],
+  );
+  await logActivity(user.id, draft.brand_id, "email validé", draft.step);
+  await refreshBrandStatus(draft.brand_id);
+  revalidatePath(`/marques/${draft.brand_id}`);
+  revalidatePath("/");
+}
+
+// Passe la marque en « Prête à envoyer » quand tous ses emails sont validés,
+// et la repasse en « À valider » si l'un d'eux a été modifié.
+async function refreshBrandStatus(brandId: number) {
+  const drafts = await getDrafts(brandId);
+  const brand = await getBrand(brandId);
+  if (!brand || drafts.length === 0) return;
+  const allValid = drafts.every((d) => d.status === "validee");
+  if (allValid && brand.status === "a_valider") {
+    await query("UPDATE brands SET status = 'prete', updated_at = now() WHERE id = $1", [brandId]);
+  } else if (!allValid && brand.status === "prete") {
+    await query("UPDATE brands SET status = 'a_valider', updated_at = now() WHERE id = $1", [brandId]);
+  }
+}
+
+export async function saveSettingsAction(form: FormData) {
+  const user = await requireUser();
+  for (const field of SETTING_FIELDS) {
+    await query(
+      `INSERT INTO settings (key, value) VALUES ($1, $2)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [field.key, text(form, field.key)],
+    );
+  }
+  await logActivity(user.id, null, "réglages modifiés");
+  revalidatePath("/parametres");
+  revalidatePath("/");
+}
