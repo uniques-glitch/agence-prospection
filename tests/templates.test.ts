@@ -10,7 +10,7 @@ test("remplit les éléments connus et laisse les autres", () => {
 
 test("un email entièrement rempli n'a plus rien à compléter", () => {
   const tpl = SEGMENT_TEMPLATES.A.email1;
-  const values = { Prénom: "Léa", Marque: "Rouje", App: "Glimora", détail: "votre robe Gabin" };
+  const values = { Prénom: "Léa", Marque: "Rouje", App: "NomApp", détail: "votre robe Gabin" };
   const text = fillPlaceholders(tpl.subject + "\n" + tpl.body, values);
   assert.deepEqual(missingPlaceholders(text), []);
 });

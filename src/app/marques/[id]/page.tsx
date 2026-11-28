@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getBrand, getDrafts, hasSireneOpposition } from "@/lib/brands";
 import { query } from "@/lib/db";
-import { FOOTER, fillPlaceholders, missingPlaceholders } from "@/lib/templates";
+import { fillPlaceholders, footerFor, missingPlaceholders } from "@/lib/templates";
 import { getSettings, missingSettings, placeholderValues } from "@/lib/settings";
 import { BRAND_STATUSES, STEP_LABELS } from "@/lib/statuses";
 import {
@@ -32,7 +32,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
     ),
   ]);
   const values = placeholderValues(settings, brand);
-  const footer = fillPlaceholders(FOOTER, values);
+  const footer = fillPlaceholders(footerFor(brand.language), values);
   const blockers = [
     ...missingSettings(settings).map((s) => `réglage manquant : ${s}`),
     ...(brand.email ? [] : ["pas d'adresse email"]),
@@ -41,7 +41,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <p className="muted"><Link href="/">← Toutes les marques</Link></p>
+      <p className="muted"><Link href="/marques">← Toutes les marques</Link></p>
       <h1>{brand.name}</h1>
       {hasSireneOpposition(brand) && (
         <p className="notice danger">
@@ -53,11 +53,12 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
       <section className="card">
         <div className="grid2 muted">
           <p>Société : {brand.company || "?"} {brand.siren && `(SIREN ${brand.siren})`}</p>
-          <p>Ville : {brand.city || "?"}</p>
+          <p>Ville : {brand.city || "?"} · {brand.country}</p>
           <p>Site : {brand.website ? <a href={`https://${brand.website.replace(/^https?:\/\//, "")}`} rel="noreferrer" target="_blank">{brand.website}</a> : "?"}</p>
           <p>Type d'adresse : {brand.email_type || "?"}</p>
         </div>
         {brand.remark && <p className="muted">Remarque : {brand.remark}</p>}
+        {brand.agent_note && <p className="muted">Note de l'agent : {brand.agent_note}</p>}
         <form action={updateBrandAction} key={brand.updated_at.toISOString()}>
           <input type="hidden" name="id" value={brand.id} />
           <div className="grid2">
@@ -75,6 +76,17 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
                 <option value="A">A : créateurs et jeunes marques</option>
                 <option value="B">B : marques établies</option>
                 <option value="C">C : grandes maisons (envoi à la main)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="country">Pays</label>
+              <input id="country" name="country" defaultValue={brand.country} />
+            </div>
+            <div>
+              <label htmlFor="language">Langue des emails</label>
+              <select id="language" name="language" defaultValue={brand.language}>
+                <option value="fr">Français</option>
+                <option value="en">Anglais</option>
               </select>
             </div>
             <div>
@@ -100,7 +112,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
       {drafts.length === 0 ? (
         <form action={generateDraftsAction} className="card">
           <input type="hidden" name="id" value={brand.id} />
-          <p>Aucun email préparé. Les emails sont créés à partir des modèles du segment {brand.segment}.</p>
+          <p>Aucun email préparé. Les emails sont créés à partir des modèles du segment {brand.segment} ({brand.language === "en" ? "en anglais" : "en français"}).</p>
           <button className="primary" type="submit">Préparer les emails</button>
         </form>
       ) : (
@@ -172,7 +184,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
         <ul className="muted">
           {activity.map((a, i) => (
             <li key={i}>
-              {a.created_at.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} · {a.name ?? "?"} · {a.action}
+              {a.created_at.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} · {a.name ?? "Agent"} · {a.action}
               {a.detail ? ` (${a.detail})` : ""}
             </li>
           ))}

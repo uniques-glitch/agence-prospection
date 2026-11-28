@@ -99,9 +99,109 @@ Chargé commercial, {App}
 Vous recevez ce message parce que votre fonction chez {Marque} est liée au développement de la marque. Nous avons trouvé votre adresse professionnelle sur {source}. Nous l'utilisons seulement pour vous présenter le projet {App} et la gardons 3 ans au plus. Détails : {Lien confidentialité}.
 Pour ne plus recevoir de message, répondez « stop » ou cliquez ici : {Lien désinscription}.`;
 
-export function templatesForSegment(segment: string): Partial<Record<Step, Template>> {
-  if (segment === "A" || segment === "B") return SEGMENT_TEMPLATES[segment];
-  return { email1: SEGMENT_C_TEMPLATE };
+// Versions anglaises, pour les marques hors de France. Mêmes éléments entre accolades.
+export const SEGMENT_TEMPLATES_EN: Record<"A" | "B", Record<Step, Template>> = {
+  A: {
+    email1: {
+      subject: "{Marque} and the {App} project",
+      body: `Hello {Prénom},
+
+I came across {détail}. This is exactly the kind of brand we want to showcase on {App}.
+
+{App} is a shopping app built on photos and videos: people buy a piece directly from the post. The feed does not depend on advertising budgets, so a young brand gets the same visibility as a big one.
+
+The app exists as a demo. To fund the next stage, we need to show banks that brands want to sell on it. Would you support us with a short letter of intent? It commits you to nothing, and supporting brands will get free months at launch.
+
+May I send you the template?
+
+Tiago`,
+    },
+    relance1: {
+      subject: "Re: {Marque} and the {App} project",
+      body: `Hello {Prénom},
+
+I'm following up about {App}. Every brand letter counts in our funding file, and one from {Marque} would carry weight: {détail} shows exactly what we want to put forward.
+
+The letter is only a few lines long. I can send you a ready-to-sign template, or show you the demo in 15 minutes if you'd like to see the app first.
+
+Tiago`,
+    },
+    relance2: {
+      subject: "Re: {Marque} and the {App} project",
+      body: `Hello {Prénom},
+
+This is my last message. If now is not the right time, I won't follow up again. If you'd like to support the project later, just reply "yes" to this email and I'll send you the template.
+
+Tiago`,
+    },
+  },
+  B: {
+    email1: {
+      subject: "Support from {Marque} to launch {App}",
+      body: `Hello {Prénom},
+
+{Marque} already publishes carefully crafted product photos and videos, for example {détail}.
+
+We are building {App}, a shopping app where people buy directly from the post, with no redirect to another site. The feed is ranked by the quality of the visuals and each person's taste, not by ad spend.
+
+The app exists as a demo. To fund its full development, we are preparing a file for banks that includes letters of intent from brands. These letters involve no payment and no contract. Would {Marque} agree to be part of it? Supporting brands will get free months at launch.
+
+Tiago`,
+    },
+    relance1: {
+      subject: "Re: Support from {Marque} to launch {App}",
+      body: `Hello {Prénom},
+
+To clarify my request: the letter only states that {Marque} is considering selling on {App} once the app launches. It commits you to nothing.
+
+I can send you the template, or present the demo in 20 minutes. Which suits you best?
+
+Tiago`,
+    },
+    relance2: {
+      subject: "Re: Support from {Marque} to launch {App}",
+      body: `Hello {Prénom},
+
+This is my last message. If someone else at {Marque} handles this kind of partnership, could you give me their name?
+
+Tiago`,
+    },
+  },
+};
+
+export const SEGMENT_C_TEMPLATE_EN: Template = {
+  subject: "{Marque} and the {App} project",
+  body: `Hello {Prénom},
+
+With my team, I am launching {App}, a shopping app built on photos and videos, with a clean, high-end style. People buy directly from the post, and the feed is ranked by the quality of the content, not by ad spend.
+
+We are preparing the funding for full development. Support from {Marque}, through a simple letter of intent with no commitment, would carry a lot of weight in our file. Would you be open to a 20-minute call to see the demo?
+
+Tiago, {App}`,
+};
+
+export const FOOTER_EN = `--
+Tiago
+Business Development, {App}
+
+{Raison sociale}, SIREN {SIREN}, {Ville du siège}, France
+You are receiving this message because your role at {Marque} relates to the brand's development. We found your business address on {source}. We use it only to present the {App} project and keep it for 3 years at most. Details: {Lien confidentialité}.
+To stop receiving messages, reply "stop" or click here: {Lien désinscription}.`;
+
+export function templatesForSegment(segment: string, language = "fr"): Partial<Record<Step, Template>> {
+  const en = language === "en";
+  if (segment === "A" || segment === "B") return (en ? SEGMENT_TEMPLATES_EN : SEGMENT_TEMPLATES)[segment];
+  return { email1: en ? SEGMENT_C_TEMPLATE_EN : SEGMENT_C_TEMPLATE };
+}
+
+export function footerFor(language = "fr"): string {
+  return language === "en" ? FOOTER_EN : FOOTER;
+}
+
+// Sans prénom connu, « Bonjour {Prénom}, » devient « Bonjour, » (« Hello, » en anglais).
+export function withoutMissingFirstName(text: string, firstName: string | null | undefined): string {
+  if (firstName && firstName.trim()) return text;
+  return text.replace(/^(Bonjour|Hello) \{Prénom\},/m, "$1,");
 }
 
 // Remplace {Clé} par sa valeur. Une valeur vide laisse la clé en place.

@@ -2,7 +2,7 @@ import { query } from "./db";
 
 // Réglages communs à toute l'agence. Tant qu'ils sont vides, l'envoi reste bloqué.
 export const SETTING_FIELDS = [
-  { key: "app_name", label: "Nom de l'application", placeholder: "App", hint: "Look & Buy ou Glimora : pas encore décidé." },
+  { key: "app_name", label: "Nom de l'application", placeholder: "App", hint: "Pas encore décidé." },
   { key: "raison_sociale", label: "Raison sociale", placeholder: "Raison sociale", hint: "La société n'existe pas encore." },
   { key: "siren", label: "SIREN", placeholder: "SIREN", hint: "9 chiffres, connu après l'immatriculation." },
   { key: "ville_siege", label: "Ville du siège", placeholder: "Ville du siège", hint: "Rennes pour l'instant." },
