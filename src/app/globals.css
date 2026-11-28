@@ -42,10 +42,10 @@ input, select, textarea {
   width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff;
 }
 textarea { min-height: 260px; resize: vertical; }
-button.primary, button.secondary {
+button.primary, button.secondary, a.button {
   font: inherit; padding: 8px 14px; border-radius: 6px; cursor: pointer; border: 1px solid var(--ink);
 }
-button.primary { background: var(--ink); color: var(--ivory); }
+button.primary, a.button.primary { background: var(--ink); color: var(--ivory); }
 button.secondary { background: #fff; color: var(--ink); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
@@ -97,3 +97,4 @@ label.check input { width: auto; margin-top: 3px; }
 }
 
 .demo-video { display: block; width: 100%; max-width: 360px; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; margin: 8px 0; }
+a.button { display: inline-block; text-decoration: none; }
