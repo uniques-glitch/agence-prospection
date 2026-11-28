@@ -53,8 +53,14 @@ export async function runSourcing(ctx: AgentContext): Promise<AgentResult> {
   if (wanted === 0) return { items: 0, summary: "Réglé sur 0 marque par passage : rien à faire." };
 
   const existing = await query<{ name: string; website: string | null }>("SELECT name, website FROM brands");
+  const seen = await query<{ name: string; name_key: string; domain: string | null }>(
+    "SELECT name, name_key, domain FROM sourcing_seen WHERE outcome <> 'ajoutee'",
+  );
   const names = new Set(existing.map((b) => normalizeName(b.name)));
   const domains = new Set(existing.map((b) => domainOf(b.website)).filter(Boolean));
+  const seenKeys = new Set(seen.map((s) => s.name_key));
+  const seenDomains = new Set(seen.map((s) => s.domain).filter(Boolean));
+  const excluded = [...existing.map((b) => b.name), ...seen.map((s) => s.name)];
 
   const result = await callAgent<{ marques: Proposal[] }>({
     system: `Tu es l'agent Sourcing d'une petite équipe qui prépare le lancement d'une application de shopping en photos et en vidéos, au style sobre et haut de gamme. Tu cherches des marques de prêt-à-porter qui pourraient soutenir le projet. ${STYLE_RULES}`,
@@ -63,8 +69,8 @@ Mélange des marques françaises et internationales, surtout des créateurs et j
 Bonnes sources : listes d'exposants des salons (Who's Next, Première Classe, Man/Woman, Pitti Uomo, CIFF Copenhague, Tranoï), showrooms de créateurs, sélections des concept stores. Évite les pays où l'email de prospection non sollicité est très encadré (Allemagne, Autriche).
 Vérifie chaque marque et son site avec la recherche web. Ne propose aucune marque que tu n'as pas vue en ligne.
 
-Ces marques sont déjà dans la liste, ne les propose pas :
-${existing.map((b) => b.name).join(", ") || "(aucune)"}
+Ces marques ont déjà été regardées, ne les propose pas :
+${excluded.join(", ") || "(aucune)"}
 
 Rends le résultat avec l'outil proposer_marques.`,
     finalTool: TOOL,
@@ -79,12 +85,21 @@ Rends le résultat avec l'outil proposer_marques.`,
     const site = normalizeWebsite(p.site);
     const domain = domainOf(site);
     const key = normalizeName(p.nom);
-    if (!site || !domain || !key) continue;
-    if (names.has(key) || domains.has(domain)) {
-      skipped.push(`${p.nom} (déjà dans la liste)`);
+    if (!key) continue;
+    if (!site || !domain) {
+      await markSeen(p, key, null, "site_absent");
+      skipped.push(`${p.nom} (pas de site)`);
+      continue;
+    }
+    if (names.has(key) || domains.has(domain) || seenKeys.has(key) || seenDomains.has(domain)) {
+      await markSeen(p, key, domain, "deja_liste");
+      skipped.push(`${p.nom} (déjà regardée)`);
       continue;
     }
     if (!(await siteIsReachable(site))) {
+      await markSeen(p, key, domain, "site_injoignable");
+      seenKeys.add(key);
+      seenDomains.add(domain);
       skipped.push(`${p.nom} (site injoignable)`);
       continue;
     }
@@ -110,6 +125,7 @@ Rends le résultat avec l'outil proposer_marques.`,
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'agent') ON CONFLICT (name) DO NOTHING`,
       [p.nom.trim(), p.segment, company, siren, city, domain, opposition, remark, p.pays || "?", p.langue === "fr" ? "fr" : "en"],
     );
+    await markSeen(p, key, domain, "ajoutee");
     names.add(key);
     domains.add(domain);
     added++;
@@ -120,4 +136,15 @@ Rends le résultat avec l'outil proposer_marques.`,
     `${added} marque${added > 1 ? "s" : ""} ajoutée${added > 1 ? "s" : ""} sur ${result.marques.length} proposée${result.marques.length > 1 ? "s" : ""}.` +
     (skipped.length ? ` Écartées : ${skipped.join(", ")}.` : "");
   return { items: added, summary };
+}
+
+// Garde une trace de chaque marque proposée, pour ne plus la reproposer au passage suivant.
+// Une marque déjà notée garde son premier résultat (ajoutée, site injoignable...) : seul le compteur avance.
+async function markSeen(p: Proposal, key: string, domain: string | null, outcome: string) {
+  await query(
+    `INSERT INTO sourcing_seen (name, name_key, domain, country, outcome, note)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (name_key) DO UPDATE SET times_seen = sourcing_seen.times_seen + 1, last_seen_at = now()`,
+    [p.nom.trim(), key, domain, p.pays || null, outcome, p.pourquoi || null],
+  );
 }
