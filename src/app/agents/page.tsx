@@ -60,7 +60,7 @@ export default async function AgentsPage() {
                 ) : last ? (
                   <>
                     Dernier passage {parisTime(last.started_at)} : {RUN_STATUS[last.status] ?? last.status}.{" "}
-                    {last.error ?? last.summary ?? ""}
+                    <span className="run-text" title={last.error ?? last.summary ?? ""}>{last.error ?? last.summary ?? ""}</span>
                   </>
                 ) : (
                   "Jamais lancé."
@@ -130,7 +130,7 @@ export default async function AgentsPage() {
                   <span className={`badge ${r.status === "erreur" || r.status === "bloque" ? "warn" : r.status === "termine" ? "ok" : ""}`}>
                     {RUN_STATUS[r.status] ?? r.status}
                   </span>{" "}
-                  {r.error ?? r.summary ?? ""}
+                  <span className="run-text" title={r.error ?? r.summary ?? ""}>{r.error ?? r.summary ?? ""}</span>
                 </td>
                 <td className="hide-mobile">{formatUsd(Number(r.cost_usd))}</td>
               </tr>

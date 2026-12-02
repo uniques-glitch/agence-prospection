@@ -2,7 +2,7 @@ import type { Brand } from "../brands";
 import { logActivity, query } from "../db";
 import { getAgentSettings, settingNumber } from "./config";
 import { domainOf, STYLE_RULES, type AgentContext, type AgentResult } from "./context";
-import { callAgent } from "./llm";
+import { callAgent, ClaudeUnavailableError } from "./llm";
 import { extractEmails, extractSiren, fetchBrandPages, lookupCompany, type FetchedPage } from "./web";
 
 interface Fiche {
@@ -168,6 +168,8 @@ export async function runEnrichment(ctx: AgentContext): Promise<AgentResult> {
       done++;
       if (r.includes("email")) withEmail++;
     } catch (e) {
+      // Plafond, clé ou crédit : inutile d'essayer les marques suivantes.
+      if (e instanceof ClaudeUnavailableError) throw e;
       errors.push(`${b.name} : ${(e as Error).message}`);
     }
   }

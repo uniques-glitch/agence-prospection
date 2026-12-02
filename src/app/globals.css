@@ -98,3 +98,12 @@ label.check input { width: auto; margin-top: 3px; }
 
 .demo-video { display: block; width: 100%; max-width: 360px; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; margin: 8px 0; }
 a.button { display: inline-block; text-decoration: none; }
+
+/* Résumé d'un passage d'agent : 4 lignes au plus, le texte complet au survol */
+.run-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
