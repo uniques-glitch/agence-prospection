@@ -95,7 +95,7 @@ export default async function DashboardPage() {
                       {RUN_STATUS[r.status] ?? r.status}
                     </span>{" "}
                     <span className="muted">{parisTime(r.started_at)}</span>
-                    <div className="muted">{r.error ?? r.summary ?? ""}</div>
+                    <div className="muted"><span className="run-text" title={r.error ?? r.summary ?? ""}>{r.error ?? r.summary ?? ""}</span></div>
                   </li>
                 ))}
               </ul>

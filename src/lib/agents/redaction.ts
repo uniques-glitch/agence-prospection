@@ -4,7 +4,7 @@ import { createDraftsForBrand } from "../drafts";
 import { missingPlaceholders } from "../templates";
 import { getAgentSettings, settingNumber } from "./config";
 import { STYLE_RULES, type AgentContext, type AgentResult } from "./context";
-import { callAgent } from "./llm";
+import { callAgent, ClaudeUnavailableError } from "./llm";
 
 interface Relu {
   emails: { etape: string; objet: string; texte: string }[];
@@ -104,6 +104,8 @@ export async function runRedaction(ctx: AgentContext): Promise<AgentResult> {
       await logActivity(null, b.id, "agent Rédaction : emails préparés", "à valider");
       done++;
     } catch (e) {
+      // Plafond, clé ou crédit : inutile d'essayer les marques suivantes.
+      if (e instanceof ClaudeUnavailableError) throw e;
       errors.push(`${b.name} : ${(e as Error).message}`);
     }
   }

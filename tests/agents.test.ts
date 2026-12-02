@@ -86,3 +86,16 @@ test("la relance donne le lien de signature", () => {
   const filled = fillPlaceholders(body, { Prénom: "Léa", App: "NomApp", Marque: "Rouje", détail: "x", "Lien lettre": "https://site.fr/soutien/abc" });
   assert.deepEqual(missingPlaceholders(filled), []);
 });
+
+test("un plafond de dépense Claude arrête l'agent avec un message lisible", async () => {
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
+  const { explainApiError, ClaudeUnavailableError } = await import("../src/lib/agents/llm.ts");
+  const body = { type: "error", error: { type: "invalid_request_error", message: "You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC." } };
+  const err = explainApiError(Anthropic.APIError.generate(400, body, undefined, new Headers()));
+  assert.ok(err instanceof ClaudeUnavailableError);
+  assert.match(err.message, /Plafond de dépense mensuel/);
+  assert.match(err.message, /1 décembre/);
+  assert.doesNotMatch(err.message, /request_id|\{/);
+  const other = explainApiError(Anthropic.APIError.generate(400, { type: "error", error: { type: "invalid_request_error", message: "bad input" } }, undefined, new Headers()));
+  assert.ok(!(other instanceof ClaudeUnavailableError));
+});
